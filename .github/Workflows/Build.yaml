@@ -1,0 +1,61 @@
+
+name: ALTER﻿RA Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Overlay.mm'
+      - '.github/workflows/build.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compile iOS dylib
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app
+          xcodebuild -version
+
+      - name: Prepare build directory
+        run: mkdir -p build
+
+      - name: Compile ALTER﻿RA
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+
+          xcrun --sdk iphoneos clang \
+            -dynamiclib \
+            -arch arm64 \
+            -isysroot "$SDK" \
+            -miphoneos-version-min=14.0 \
+            -fobjc-arc \
+            -O2 \
+            -framework Foundation \
+            -framework UIKit \
+            -Wl,-install_name,@rpath/ALTERRA.dylib \
+            Overlay.mm \
+            -o build/ALTERRA.dylib
+
+      - name: Verify output
+        run: |
+          file build/ALTERRA.dylib
+          xcrun --sdk iphoneos lipo -info build/ALTERRA.dylib
+
+      - name: Upload dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALTERRA-iOS-ARM64
+          path: build/ALTERRA.dylib
+          if-no-files-found: error
+          retention-days: 14
